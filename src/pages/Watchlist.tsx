@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useWatchlist } from "@/hooks/use-trading-data";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 export default function Watchlist() {
   const { data: watchlist } = useWatchlist();
@@ -16,23 +17,38 @@ export default function Watchlist() {
     const sym = newSymbol.trim().toUpperCase();
     if (!sym || symbols.includes(sym)) return;
     setSubmitting("add");
-    await api.addToWatchlist(sym);
-    queryClient.invalidateQueries({ queryKey: ["watchlist"] });
-    setNewSymbol("");
-    setSubmitting(null);
+    try {
+      await api.addToWatchlist(sym);
+      setNewSymbol("");
+    } catch (err) {
+      toast.error(`Could not add ${sym}: ${(err as Error).message}`);
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ["watchlist"] });
+      setSubmitting(null);
+    }
   };
 
   const handleRemove = async (symbol: string) => {
     setSubmitting(symbol);
-    await api.removeFromWatchlist(symbol);
-    queryClient.invalidateQueries({ queryKey: ["watchlist"] });
-    setSubmitting(null);
+    try {
+      await api.removeFromWatchlist(symbol);
+    } catch (err) {
+      toast.error(`Could not remove ${symbol}: ${(err as Error).message}`);
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ["watchlist"] });
+      setSubmitting(null);
+    }
   };
 
   const handleTask = async (type: string, syms: string[]) => {
     setSubmitting(type);
-    await api.postTask(type, syms);
-    setSubmitting(null);
+    try {
+      await api.postTask(type, syms);
+    } catch (err) {
+      toast.error(`${type} task failed: ${(err as Error).message}`);
+    } finally {
+      setSubmitting(null);
+    }
   };
 
   return (

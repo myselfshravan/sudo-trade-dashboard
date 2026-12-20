@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { usePortfolio, usePending, useStatus } from "@/hooks/use-trading-data";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 function formatINR(n: number) {
   return new Intl.NumberFormat("en-IN", {
@@ -20,13 +21,21 @@ export function Ledger() {
   const cost = status?.cost;
 
   const handleApprove = async (idx: number) => {
-    await api.approveTrade(idx);
+    try {
+      await api.approveTrade(idx);
+    } catch (err) {
+      toast.error(`Trade approval failed: ${(err as Error).message}`);
+    }
     queryClient.invalidateQueries({ queryKey: ["pending"] });
     queryClient.invalidateQueries({ queryKey: ["portfolio"] });
   };
 
   const handleReject = async (idx: number) => {
-    await api.rejectTrade(idx);
+    try {
+      await api.rejectTrade(idx);
+    } catch (err) {
+      toast.error(`Trade rejection failed: ${(err as Error).message}`);
+    }
     queryClient.invalidateQueries({ queryKey: ["pending"] });
   };
 

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useAgents, useAgentProfile, useAgentSession, useAgentHistory, useStatus } from "@/hooks/use-trading-data";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 const stateColors: Record<string, string> = {
   running: "bg-bull",
@@ -26,10 +27,14 @@ export default function Agents() {
   const cost = status?.cost;
 
   const handlePauseResume = async (name: string, currentState: string) => {
-    if (currentState === "paused") {
-      await api.resumeAgent(name);
-    } else {
-      await api.pauseAgent(name);
+    try {
+      if (currentState === "paused") {
+        await api.resumeAgent(name);
+      } else {
+        await api.pauseAgent(name);
+      }
+    } catch (err) {
+      toast.error(`Could not ${currentState === "paused" ? "resume" : "pause"} ${name}: ${(err as Error).message}`);
     }
     queryClient.invalidateQueries({ queryKey: ["agents"] });
     queryClient.invalidateQueries({ queryKey: ["status"] });
