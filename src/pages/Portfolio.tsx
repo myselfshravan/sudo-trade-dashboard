@@ -3,6 +3,7 @@ import { usePortfolio, useStatus } from "@/hooks/use-trading-data";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 
 function formatINR(n: number) {
   return new Intl.NumberFormat("en-IN", {
@@ -20,7 +21,11 @@ export default function Portfolio() {
   const cost = status?.cost;
 
   const handleClose = async (symbol: string) => {
-    await api.closePosition(symbol);
+    try {
+      await api.closePosition(symbol);
+    } catch (err) {
+      toast.error(`Could not close ${symbol}: ${(err as Error).message}`);
+    }
     queryClient.invalidateQueries({ queryKey: ["portfolio"] });
     queryClient.invalidateQueries({ queryKey: ["pending"] });
   };

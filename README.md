@@ -14,6 +14,9 @@ Watch autonomous agents research, debate, and trade Indian markets — live.
 
 `6 AI Agents` | `Real-time WebSocket` | `Live P&L Tracking` | `Bull vs Bear Debates` | `NSE/BSE Markets`
 
+[![CI](https://github.com/myselfshravan/sudo-trade-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/myselfshravan/sudo-trade-dashboard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 </div>
 
 ---
@@ -214,7 +217,8 @@ gantt
 | Data | TanStack Query 5, native WebSocket |
 | Charts | Recharts 2 |
 | Icons | Lucide React |
-| Testing | Vitest, Playwright, Testing Library |
+| Testing | Vitest (API client contract tests), Playwright, Testing Library |
+| CI | GitHub Actions — lint, typecheck, test, build on every push |
 
 ### Engine (private)
 
@@ -586,6 +590,6 @@ All events follow this shape:
 
 <div align="center">
 
-Built for [sudo-trade](https://github.com/myselfshravan/sudo-trade)
+Built for [sudo-trade](https://github.com/myselfshravan/sudo-trade) · MIT licensed
 
 </div>

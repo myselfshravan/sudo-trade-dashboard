@@ -163,62 +163,60 @@ async function fetchJSON<T>(path: string): Promise<T> {
   return res.json();
 }
 
+/**
+ * Send a control request (POST/PUT/DELETE) to the engine.
+ * Throws on a non-2xx response so a rejected trade approval, failed position
+ * close or invalid config surfaces as an error instead of a silent "success".
+ */
+async function sendJSON<T = unknown>(method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    ...(body !== undefined && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
+  if (!res.ok) throw new Error(`API error: ${res.status} (${method} ${path})`);
+  return res.json();
+}
+
+const enc = encodeURIComponent;
+
 export const api = {
   getStatus: () => fetchJSON<StatusData>("/status"),
   getPortfolio: () => fetchJSON<PortfolioData>("/portfolio"),
   getSignals: () => fetchJSON<Record<string, Signal[]>>("/signals"),
-  getConsensus: (symbol: string) => fetchJSON<ConsensusResult>(`/consensus/${symbol}`),
+  getConsensus: (symbol: string) => fetchJSON<ConsensusResult>(`/consensus/${enc(symbol)}`),
   getPending: () => fetchJSON<{ pending: PendingSignal[] }>("/pending"),
   getCost: () => fetchJSON<CostData>("/cost"),
-  postTask: (type: string, symbols: string[]) =>
-    fetch(`${API_BASE}/task`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type, symbols }),
-    }).then((r) => r.json()),
-  approveTrade: (idx: number) =>
-    fetch(`${API_BASE}/trade/approve/${idx}`, { method: "POST" }).then((r) => r.json()),
-  rejectTrade: (idx: number) =>
-    fetch(`${API_BASE}/trade/reject/${idx}`, { method: "POST" }).then((r) => r.json()),
+  postTask: (type: string, symbols: string[]) => sendJSON("POST", "/task", { type, symbols }),
+  approveTrade: (idx: number) => sendJSON("POST", `/trade/approve/${idx}`),
+  rejectTrade: (idx: number) => sendJSON("POST", `/trade/reject/${idx}`),
 
   // Config
   getConfig: () => fetchJSON<ConfigData>("/config"),
-  postConfig: (config: Partial<ConfigData>) =>
-    fetch(`${API_BASE}/config`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(config),
-    }).then((r) => r.json()),
+  postConfig: (config: Partial<ConfigData>) => sendJSON("POST", "/config", config),
 
   // Watchlist
   getWatchlist: () => fetchJSON<WatchlistData>("/watchlist"),
-  setWatchlist: (symbols: string[]) =>
-    fetch(`${API_BASE}/watchlist`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ symbols }),
-    }).then((r) => r.json()),
-  addToWatchlist: (symbol: string) =>
-    fetch(`${API_BASE}/watchlist/${encodeURIComponent(symbol)}`, { method: "PUT" }).then((r) => r.json()),
-  removeFromWatchlist: (symbol: string) =>
-    fetch(`${API_BASE}/watchlist/${encodeURIComponent(symbol)}`, { method: "DELETE" }).then((r) => r.json()),
+  setWatchlist: (symbols: string[]) => sendJSON("POST", "/watchlist", { symbols }),
+  addToWatchlist: (symbol: string) => sendJSON("PUT", `/watchlist/${enc(symbol)}`),
+  removeFromWatchlist: (symbol: string) => sendJSON("DELETE", `/watchlist/${enc(symbol)}`),
 
   // Agents
   getAgents: () => fetchJSON<Record<string, AgentInfo>>("/agents"),
-  getAgentProfile: (name: string) => fetchJSON<Record<string, unknown>>(`/agents/${name}/profile`),
+  getAgentProfile: (name: string) => fetchJSON<Record<string, unknown>>(`/agents/${enc(name)}/profile`),
   getAgentHistory: (name: string, params?: { type?: string; symbol?: string; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.type) qs.set("type", params.type);
     if (params?.symbol) qs.set("symbol", params.symbol);
     if (params?.limit) qs.set("limit", String(params.limit));
     const q = qs.toString();
-    return fetchJSON<AgentHistoryEntry[]>(`/agents/${name}/history${q ? `?${q}` : ""}`);
+    return fetchJSON<AgentHistoryEntry[]>(`/agents/${enc(name)}/history${q ? `?${q}` : ""}`);
   },
-  getAgentSession: (name: string) => fetchJSON<AgentSession>(`/agents/${name}/session`),
-  pauseAgent: (name: string) =>
-    fetch(`${API_BASE}/agents/${name}/pause`, { method: "POST" }).then((r) => r.json()),
-  resumeAgent: (name: string) =>
-    fetch(`${API_BASE}/agents/${name}/resume`, { method: "POST" }).then((r) => r.json()),
+  getAgentSession: (name: string) => fetchJSON<AgentSession>(`/agents/${enc(name)}/session`),
+  pauseAgent: (name: string) => sendJSON("POST", `/agents/${enc(name)}/pause`),
+  resumeAgent: (name: string) => sendJSON("POST", `/agents/${enc(name)}/resume`),
 
   // Timeline
   getTimeline: (params?: { type?: string; from?: string; to?: string; limit?: number }) => {
@@ -233,22 +231,16 @@ export const api = {
 
   // Quotes
   getQuotes: (symbols: string[]) =>
-    fetchJSON<QuoteData[]>(`/quotes?symbols=${symbols.map(encodeURIComponent).join(",")}`),
+    fetchJSON<QuoteData[]>(`/quotes?symbols=${symbols.map(enc).join(",")}`),
 
   // Positions
-  closePosition: (symbol: string) =>
-    fetch(`${API_BASE}/positions/${encodeURIComponent(symbol)}/close`, { method: "POST" }).then((r) => r.json()),
+  closePosition: (symbol: string) => sendJSON("POST", `/positions/${enc(symbol)}/close`),
 
   // Research
   getResearch: () => fetchJSON<Record<string, unknown>>("/research"),
 
   // Reset
-  resetSystem: (capital?: number) =>
-    fetch(`${API_BASE}/reset`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ capital: capital ?? 500000 }),
-    }).then((r) => r.json()),
+  resetSystem: (capital?: number) => sendJSON("POST", "/reset", { capital: capital ?? 500000 }),
 };
 
 export function createWS(onEvent: (event: WSEvent) => void): WebSocket | null {
@@ -258,7 +250,9 @@ export function createWS(onEvent: (event: WSEvent) => void): WebSocket | null {
       try {
         const event = JSON.parse(e.data) as WSEvent;
         onEvent(event);
-      } catch {}
+      } catch {
+        // Ignore malformed frames; one bad event must not kill the live stream.
+      }
     };
     return ws;
   } catch {

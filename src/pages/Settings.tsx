@@ -4,6 +4,7 @@ import { useConfig, useSaveConfig } from "@/hooks/use-trading-data";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ConfigData, TradingMode } from "@/lib/api";
+import { toast } from "sonner";
 
 const TRADING_MODES: { value: TradingMode; label: string }[] = [
   { value: "equity_intraday", label: "Equity Intraday (MIS)" },
@@ -283,10 +284,15 @@ function DangerZone() {
 
   const handleReset = useCallback(async () => {
     setResetting(true);
-    await api.resetSystem(resetCapital);
-    queryClient.invalidateQueries();
-    setResetting(false);
-    setConfirming(false);
+    try {
+      await api.resetSystem(resetCapital);
+      queryClient.invalidateQueries();
+    } catch (err) {
+      toast.error(`Reset failed: ${(err as Error).message}`);
+    } finally {
+      setResetting(false);
+      setConfirming(false);
+    }
   }, [resetCapital, queryClient]);
 
   return (
